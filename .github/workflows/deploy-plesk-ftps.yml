@@ -1,0 +1,59 @@
+name: Deploy to Plesk (FTPS)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: "deploy-plesk-${{ github.ref_name }}"
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy Built Site to Plesk
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Verify build output exists
+        run: |
+          test -d dist || (echo "dist/ is missing. Run 'npm run build' locally and commit dist/." && exit 1)
+          test -d dist-plesk/error_docs || (echo "dist-plesk/error_docs/ is missing. Run 'npm run build' locally and commit dist-plesk/." && exit 1)
+
+      - name: Deploy site to httpdocs via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.PLESK_FTP_SERVER }}
+          username: ${{ secrets.PLESK_FTP_USERNAME }}
+          password: ${{ secrets.PLESK_FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./dist/
+          server-dir: /httpdocs/
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+
+      - name: Deploy custom 404 page to error_docs via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.PLESK_FTP_SERVER }}
+          username: ${{ secrets.PLESK_FTP_USERNAME }}
+          password: ${{ secrets.PLESK_FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./dist-plesk/error_docs/
+          server-dir: /error_docs/
+          dangerous-clean-slate: false
+          state-name: .ftp-deploy-sync-state-error-docs.json

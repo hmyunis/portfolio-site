@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+branch="$(git rev-parse --abbrev-ref HEAD)"
+if [ "$branch" != "main" ]; then
+  exit 0
+fi
+
+echo "[pre-commit] Building site for main..."
+npm run build
+git add dist dist-plesk
